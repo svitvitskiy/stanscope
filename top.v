@@ -89,7 +89,7 @@ assign LCD_DE = disp_de;
 reg [9:0] cnt_inp_hs;
 reg [8:0] cnt_inp_vs;
 reg prev_vs_buf;
-assign HS_FB = cnt_inp_hs >= 615;
+assign HS_FB = cnt_inp_hs >= 614;
 // generate DOT_CLK feeback
 always @ (posedge DOT_CLK) begin
   if (prev_vs_buf & ~VS_BUF) begin
@@ -107,7 +107,7 @@ end
 
 reg fifo_wr_en;
 reg [31:0] fifo_wr_data;
-reg [29:0] pix_in_save;
+reg [13:0] pix_in_save;
 wire [1:0] pix_in = {SIG_HI, SIG_LO};
 
 wire [5:0] inp_h_pos = cnt_inp_hs[8:3] - 10;
@@ -156,7 +156,7 @@ end
 
 reg [13:0] fb_rd_addr;
 wire [15:0] fb_rd_data;
-reg [19:0] disp_pix;
+reg [15:0] disp_pix;
 
 // puts pixels from memory to the screen
 //wire [6:0] disp_x = cnt_disp_hs[9:3] - 2;
@@ -175,17 +175,17 @@ always @ (posedge disp_clk) begin
     dec_cnt <= dec_cnt + 1;
 	 
   if (disp_de && disp_x < 64) begin
-    if (dec_cnt == 9)
+    if (dec_cnt == 8)
       fb_rd_addr <= {disp_y[8:1] + 8, disp_x[5:0]};
-    else if (dec_cnt == 0)
-	   disp_pix <= {fb_rd_data, 4'h0};
+    else if (dec_cnt == 9)
+	   disp_pix <= fb_rd_data;
   end else begin
     disp_pix <= 0;
   end
 end
-wire [19:0] d = disp_pix;
-wire [9:0] lo = {d[18],d[16],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
-wire [9:0] hi = {d[19],d[17],d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
+wire [15:0] d = disp_pix;
+wire [9:0] lo = {d[14],d[14],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
+wire [9:0] hi = {d[15],d[15],d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
 assign LCD_G = disp_de & hi[dec_cnt] ? 6'h3f : 0;
 assign LCD_R = disp_de & lo[dec_cnt] ? 6'h3f : 0;
 assign LCD_B = disp_de & lo[dec_cnt] ? 6'h3f : 0;
