@@ -62,6 +62,7 @@ end
 
 reg [9:0] cnt_disp_hs;
 reg [9:0] cnt_disp_vs;
+
 // drive display sync (800x525)
 always @ (posedge disp_clk) begin
   if (cnt_disp_hs == 799) begin
@@ -84,9 +85,6 @@ assign LCD_CLK = disp_clk;
 assign LCD_HS = disp_hs;
 assign LCD_VS = disp_vs;
 assign LCD_DE = disp_de;
-assign LCD_R = disp_de && (cnt_disp_hs[6:0] == 7'h7f || cnt_disp_vs[5:0] == 6'h3f) ? 6'b111111 : 0;
-assign LCD_B = disp_de && (cnt_disp_hs[6:0] == 5'h1f || cnt_disp_vs[5:0] == 4'hf) ? 6'b111111 : 0;
-
 
 reg [9:0] cnt_inp_hs;
 reg [8:0] cnt_inp_vs;
@@ -110,7 +108,7 @@ end
 reg fifo_wr_en;
 reg [31:0] fifo_wr_data;
 reg [29:0] pix_in_save;
-wire [1:0] pix_in = {SIG_HI, SIG_LO & ~SIG_HI};
+wire [1:0] pix_in = {SIG_HI, SIG_LO};
 
 wire [5:0] inp_h_pos = cnt_inp_hs[8:3] - 10;
 wire [8:0] inp_v_pos = cnt_inp_vs - 16;
@@ -143,18 +141,6 @@ reg fifo_rd_en;
 assign IO2 = fifo_full;
 assign IO1 = fifo_empty;
 
-//wire [13:0] tmp_addr = {cnt_inp_vs[7:0], cnt_inp_hs[8:3]};
-//always @ (posedge DOT_CLK) begin
-//  if (cnt_inp_hs[2:0] == 7 && cnt_inp_hs < 512 && cnt_inp_vs < 256 && !fifo_full) begin
-//	fifo_wr_en <= 1;
-//   if (cnt_inp_hs[3] | cnt_inp_vs[3])
-//	  fifo_wr_data <= {16'hffff, tmp_addr, 2'b11};
-//   else
-//	  fifo_wr_data <= {16'h0000, tmp_addr, 2'b11};
-//  end else
-//    fifo_wr_en <= 0;
-//end
-
 // puts pixel data from fifo into memory
 always @ (posedge disp_clk) begin
   if (!fifo_empty) begin
@@ -170,21 +156,39 @@ end
 
 reg [13:0] fb_rd_addr;
 wire [15:0] fb_rd_data;
-reg [15:0] disp_pix;
+reg [19:0] disp_pix;
 
 // puts pixels from memory to the screen
-wire [6:0] disp_x = cnt_disp_hs[9:3] - 2;
+//wire [6:0] disp_x = cnt_disp_hs[9:3] - 2;
 wire [9:0] disp_y = cnt_disp_vs - 7;
+reg [7:0] disp_x;
+reg [3:0] dec_cnt;
+
 always @ (posedge disp_clk) begin
-  if (disp_de && disp_x < 64 && disp_y < 256) begin
-    if (cnt_disp_hs[2:0] == 7)
-      fb_rd_addr <= {disp_y[7:0], disp_x[5:0]};
-    else if (cnt_disp_hs[2:0] == 0)
-	   disp_pix <= fb_rd_data;
+  if (cnt_disp_hs == 15) begin
+    disp_x <= 0;
+	 dec_cnt <= 0;
+  end else if (dec_cnt == 9) begin
+    disp_x <= disp_x + 1;
+	 dec_cnt <= 0;
+  end else
+    dec_cnt <= dec_cnt + 1;
+	 
+  if (disp_de && disp_x < 64) begin
+    if (dec_cnt == 9)
+      fb_rd_addr <= {disp_y[8:1] + 8, disp_x[5:0]};
+    else if (dec_cnt == 0)
+	   disp_pix <= {fb_rd_data, 4'h0};
   end else begin
     disp_pix <= 0;
   end
 end
+wire [19:0] d = disp_pix;
+wire [9:0] lo = {d[18],d[16],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
+wire [9:0] hi = {d[19],d[17],d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
+assign LCD_G = disp_de & hi[dec_cnt] ? 6'h3f : 0;
+assign LCD_R = disp_de & lo[dec_cnt] ? 6'h3f : 0;
+assign LCD_B = disp_de & lo[dec_cnt] ? 6'h3f : 0;
 
 // fifo: 32 deep, 32bit
 pixel_fifo pixel_fifo_inst (
@@ -208,7 +212,5 @@ frame_buf frame_buf_inst (
   .addrb(fb_rd_addr),
   .doutb(fb_rd_data)
 );
-
-assign LCD_G = disp_de ? {disp_pix[{cnt_disp_hs[2:0], 1'b1} -: 2], 4'h0} : 0;
 
 endmodule
