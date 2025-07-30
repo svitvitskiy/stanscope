@@ -96,7 +96,7 @@ always @ (posedge DOT_CLK) begin
     cnt_inp_hs <= 0;
 	 cnt_inp_vs <= 0;
   end else begin
-    if (cnt_inp_hs == 669) begin
+    if (cnt_inp_hs == 667) begin
       cnt_inp_hs <= 0;
 		cnt_inp_vs <= cnt_inp_vs + 1;
     end else
