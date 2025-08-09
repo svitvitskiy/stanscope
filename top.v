@@ -88,11 +88,11 @@ assign LCD_DE = disp_de;
 
 reg [9:0] cnt_inp_hs;
 reg [8:0] cnt_inp_vs;
-reg prev_vs_buf;
+reg [4:0] vs_high_cnt;
 assign HS_FB = cnt_inp_hs >= 614;
 // generate DOT_CLK feeback
 always @ (posedge DOT_CLK) begin
-  if (prev_vs_buf & ~VS_BUF) begin
+  if (vs_high_cnt == 5'h1f && !VS_BUF) begin
     cnt_inp_hs <= 0;
 	 cnt_inp_vs <= 0;
   end else begin
@@ -102,7 +102,10 @@ always @ (posedge DOT_CLK) begin
     end else
       cnt_inp_hs <= cnt_inp_hs + 1;
   end
-  prev_vs_buf <= VS_BUF;
+  if (VS_BUF)
+    vs_high_cnt <= vs_high_cnt < 5'h1f ? vs_high_cnt + 1 : 5'h1f;
+  else
+    vs_high_cnt <= 0;
 end
 
 reg fifo_wr_en;
@@ -110,13 +113,13 @@ reg [31:0] fifo_wr_data;
 reg [13:0] pix_in_save;
 wire [1:0] pix_in = {SIG_HI, SIG_LO};
 
-wire [5:0] inp_h_pos = cnt_inp_hs[8:3] - 10;
-wire [8:0] inp_v_pos = cnt_inp_vs - 16;
+wire [5:0] inp_h_pos = cnt_inp_hs[8:3] - 8;
+wire [8:0] inp_v_pos = cnt_inp_vs - 24;
 
 // puts pixel data into the fifo
 // each packet has 16 pix, horiz, vert position
 always @ (posedge DOT_CLK) begin
-  if (cnt_inp_hs >= 80 && cnt_inp_hs < 592 && cnt_inp_vs >= 16 && cnt_inp_vs < 272) begin
+  if (cnt_inp_hs >= 56 && cnt_inp_hs < 568 && cnt_inp_vs >= 24 && cnt_inp_vs < 280) begin
 	 if (cnt_inp_hs[2:0] == 7) begin
 	   fifo_wr_en <= 1;
 		// 32 bit
@@ -165,18 +168,21 @@ reg [7:0] disp_x;
 reg [3:0] dec_cnt;
 
 always @ (posedge disp_clk) begin
-  if (cnt_disp_hs == 15) begin
-    disp_x <= 0;
+  if (cnt_disp_hs == 5)
+    dec_cnt <= 0;
+  else if (dec_cnt == 9)
 	 dec_cnt <= 0;
-  end else if (dec_cnt == 9) begin
-    disp_x <= disp_x + 1;
-	 dec_cnt <= 0;
-  end else
+  else
     dec_cnt <= dec_cnt + 1;
 	 
-  if (disp_de && disp_x < 64) begin
+  if (cnt_disp_hs == 13)
+	 disp_x <= 0;
+  else if (dec_cnt == 7)
+    disp_x <= disp_x + 1;
+
+  if (disp_x < 64) begin
     if (dec_cnt == 8)
-      fb_rd_addr <= {disp_y[8:1] + 8, disp_x[5:0]};
+      fb_rd_addr <= disp_y[8:0] >= 464 ? {disp_y[8:0] - 232, disp_x[5:0]} : {disp_y[8:1], disp_x[5:0]};
     else if (dec_cnt == 9)
 	   disp_pix <= fb_rd_data;
   end else begin
@@ -184,8 +190,10 @@ always @ (posedge disp_clk) begin
   end
 end
 wire [15:0] d = disp_pix;
-wire [9:0] lo = {d[14],d[14],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
-wire [9:0] hi = {d[15],d[15],d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
+//wire [9:0] lo = {d[14],d[14],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
+//wire [9:0] hi = {d[15],d[15],d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
+wire [9:0] lo = {0,0,d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
+wire [9:0] hi = {0,0,d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
 assign LCD_G = disp_de & hi[dec_cnt] ? 6'h3f : 0;
 assign LCD_R = disp_de & lo[dec_cnt] ? 6'h3f : 0;
 assign LCD_B = disp_de & lo[dec_cnt] ? 6'h3f : 0;
