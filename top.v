@@ -192,11 +192,11 @@ end
 wire [15:0] d = disp_pix;
 //wire [9:0] lo = {d[14],d[14],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
 //wire [9:0] hi = {d[15],d[15],d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
-wire [9:0] lo = {0,0,d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
-wire [9:0] hi = {0,0,d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
-assign LCD_G = disp_de & hi[dec_cnt] ? 6'h3f : 0;
-assign LCD_R = disp_de & lo[dec_cnt] ? 6'h3f : 0;
-assign LCD_B = disp_de & lo[dec_cnt] ? 6'h3f : 0;
+wire [9:0] hi = {d[14],d[14],d[14],d[12],d[10],d[8],d[6],d[4],d[2],d[0]};
+wire [9:0] lo = {0,0,d[15],d[13],d[11],d[9],d[7],d[5],d[3],d[1]};
+assign LCD_G = disp_de & (lo[dec_cnt] | hi[dec_cnt]) ? 6'h3f : 0;
+assign LCD_R = disp_de & hi[dec_cnt] ? 6'h3f : 0;
+assign LCD_B = disp_de & hi[dec_cnt] ? 6'h3f : 0;
 
 // fifo: 32 deep, 32bit
 pixel_fifo pixel_fifo_inst (
